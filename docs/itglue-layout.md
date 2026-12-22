@@ -49,7 +49,7 @@ and the keys `department`, `uploaded-by` and `uploaded-on` matter to the code.
 | Field | Kind | Settings |
 |---|---|---|
 | Name | Text | Required, Use for title, Show in list |
-| Department | Select | Required, Show in list, Sort and filter. Options: the 8 departments above, one per line |
+| Department | Select | Required, Show in list, Sort and filter. Options: the Org Level 2 department list below, one per line |
 | Vendor | Text | Show in list |
 | Agreement Type | Select | Options: Service Agreement, Maintenance Contract, Subscription, Lease, Other |
 | Start Date | Date | Show in list |
@@ -68,11 +68,53 @@ as IT Glue generated them: `name`, `department`, `vendor`, `agreement-type`,
 Field kinds the form renders: Text, Textbox, Select, Date, Number, Checkbox,
 Percent. Tag, Upload, Password and Header fields are ignored by the form.
 
+### Department options (Org Level 2 list, set 2026-12-22)
+
+The Department field's options are the county's Org Level 2 units, supplied by
+IT on 2026-12-22. The eight document folders above predate this list and are
+unrelated to the dropdown.
+
+- 005-Board of Commissioner
+- Assessor
+- Attorney
+- Auditor/Treasurer
+- Bailiff/Driver/Guard
+- Civil Defense
+- Community Health
+- Coordinator
+- Correctional Service
+- Courts
+- Dispatch
+- Dispatch Records
+- Election
+- Environmental Services
+- Facilities
+- Finance
+- GIS
+- Human Resources
+- Hwy Administration
+- Hwy Const-Eng
+- Hwy Maintenance
+- Hwy Shop
+- Income Maintenance Admin
+- Information Technology
+- Jail
+- Recorders
+- Sheriff
+- Social Services
+- Solid Waste
+- Tax Payer Services
+- Veterans Services
+
+To add or rename a department, edit the field's options in IT Glue (Admin >
+Flexible Asset Types > Service Agreements). The app picks the change up within
+five minutes; no deploy needed.
+
 ## Linking departments to service agreements
 
 ### Phase 1 (built): Department as a Select field
 
-The Department Select field above is the link. It is simple, controlled, and
+The Department Select field is the link. It is simple, controlled, and
 gives IT Glue native filtering: open the Service Agreements list in IT Glue and
 filter or sort on Department. The app:
 
