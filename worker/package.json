@@ -1,0 +1,18 @@
+{
+  "name": "itglue-service-agreements-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloudflare Worker that validates Entra ID tokens and uploads service agreements to IT Glue",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail"
+  },
+  "dependencies": {
+    "jose": "5.9.6"
+  },
+  "devDependencies": {
+    "wrangler": "3.99.0"
+  }
+}

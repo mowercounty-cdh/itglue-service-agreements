@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Service Agreements</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span id="app-name">Service Agreements</span>
+    </div>
+    <div class="user" id="user-area" hidden>
+      <span id="user-name"></span>
+      <button class="btn btn-ghost" id="sign-out">Sign out</button>
+    </div>
+  </header>
+
+  <main class="page">
+    <section id="view-loading" class="centered">
+      <p>Loading…</p>
+    </section>
+
+    <section id="view-signin" class="centered" hidden>
+      <h1>Upload a service agreement</h1>
+      <p class="muted">Sign in with your county account to add a signed agreement to IT Glue.</p>
+      <button class="btn btn-primary" id="sign-in">Sign in with Microsoft</button>
+      <p class="error" id="signin-error" hidden></p>
+    </section>
+
+    <section id="view-app" hidden>
+      <div class="dept-row">
+        <label for="department">Department</label>
+        <select id="department"></select>
+      </div>
+
+      <div class="grid">
+        <form id="upload-form" class="card" novalidate>
+          <h2>New agreement</h2>
+          <div id="fields"></div>
+
+          <label class="field">
+            <span class="label">Agreement file <span class="req">*</span></span>
+            <input type="file" id="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" required>
+            <span class="hint" id="file-hint">PDF or Word document, up to <span id="max-mb">25</span> MB.</span>
+          </label>
+
+          <div class="actions">
+            <button type="submit" class="btn btn-primary" id="submit">Upload to IT Glue</button>
+            <span id="submit-status" class="status" aria-live="polite"></span>
+          </div>
+        </form>
+
+        <aside class="card">
+          <div class="card-head">
+            <h2>Existing agreements</h2>
+            <button class="btn btn-ghost" id="refresh" title="Refresh">Refresh</button>
+          </div>
+          <p class="muted" id="list-empty" hidden>No agreements on file for this department yet.</p>
+          <ul class="list" id="list"></ul>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.28.1/lib/msal-browser.min.js"
+          onerror="this.onerror=null;this.src='https://alcdn.msauth.net/browser/3.28.1/js/msal-browser.min.js'"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

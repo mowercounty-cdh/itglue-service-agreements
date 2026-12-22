@@ -1,0 +1,28 @@
+name = "itglue-service-agreements-api"
+main = "src/index.js"
+compatibility_date = "2024-12-01"
+
+# Plain-text configuration. Secrets (ITGLUE_API_KEY) are NOT set here:
+#   npx wrangler secret put ITGLUE_API_KEY
+# or let the GitHub Actions workflow sync it from the repository secret.
+[vars]
+ENTRA_TENANT_ID = "1c31326a-04fe-4ef4-b7ce-bdb4eff0dbef"
+ENTRA_CLIENT_ID = "876edddf-cded-47d7-b4bb-c250c34db3da"
+
+ITGLUE_API_URL = "https://api.itglue.com"
+ITGLUE_ORG_ID = "9456533"
+# Set after creating the Service Agreements flexible asset type in IT Glue
+# (see docs/itglue-layout.md). The id is in the type's URL.
+ITGLUE_FLEX_TYPE_ID = ""
+
+# Browser origins allowed to call this API, comma separated.
+ALLOWED_ORIGINS = "https://mowercounty-cdh.github.io,http://localhost:8080"
+MAX_FILE_MB = "25"
+
+# Optional: restrict who may upload, and to which departments.
+# Requires the `groups` claim on the token (Entra app > Token configuration).
+# ALLOWED_GROUP_ID = "<entra security group object id>"
+# DEPARTMENT_GROUP_MAP = '{"<group object id>": ["Finance", "Auditor-Treasurer"], "<group id>": "Sheriff & Jail"}'
+
+[observability]
+enabled = true
