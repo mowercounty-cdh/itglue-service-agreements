@@ -41,14 +41,3 @@ jobs:
             ITGLUE_API_KEY
         env:
           ITGLUE_API_KEY: ${{ secrets.ITGLUE_API_KEY }}
-      # Optional: only when the repository secret exists, so a deploy without
-      # notifications still succeeds.
-      - name: Sync ENTRA_CLIENT_SECRET to the Worker
-        if: env.HAS_ENTRA_SECRET == 'true'
-        working-directory: worker
-        run: printf '%s' "$ENTRA_CLIENT_SECRET" | npx wrangler secret put ENTRA_CLIENT_SECRET
-        env:
-          HAS_ENTRA_SECRET: ${{ secrets.ENTRA_CLIENT_SECRET != '' }}
-          ENTRA_CLIENT_SECRET: ${{ secrets.ENTRA_CLIENT_SECRET }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

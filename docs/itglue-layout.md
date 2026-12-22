@@ -8,8 +8,8 @@ Findings from the IT Glue account as of 2026-12-22, and the plan this app is bui
 |---|---|
 | Organization | Mower County, id `9456533` (the only organization) |
 | Document folder template | ITGlueMSP |
-| "Departments" document folder | id `7152007`, 8 child folders, all empty |
-| Service Agreements flexible asset type | **created 2026-12-22**, id `436103`, 11 fields (see below) |
+| "Departments" document folder | id `7152007`; agreements are filed under it per department |
+| Service Agreements flexible asset type | id `436103`, created then retired 2026-12-22 (see Decision) |
 | Existing flexible asset types | AD, Backup, Vendors (id `419674`), Licensing, Grants Funding, and others |
 | Existing agreement-like files | Uploaded file documents (PDF/DOCX) at the org root, for example "Vendor Intake Form.docx" |
 
@@ -26,53 +26,60 @@ Department folders under `7152007`:
 | 7152026 | Recorder |
 | 7152029 | Sheriff & Jail |
 
-## Why a flexible asset, not a document
+## Decision (2026-12-22): Documents, not a flexible asset
 
-The public IT Glue API cannot create *uploaded file* documents. It can only
-create HTML documents, or attach files to records such as flexible assets.
-A flexible asset also gives structured fields (vendor, dates, department) that
-IT Glue can list, sort, filter and flag on expiry. So each service agreement is
-one **Service Agreements** flexible asset with the signed file attached.
+The first build stored agreements in a **Service Agreements** flexible asset
+type (id `436103`). It was changed to IT Glue **Documents** the same day because
+IT Glue's approval tooling only works on documents:
 
-The empty Department document folders stay as they are. They can hold
-department runbooks or other HTML documents later, but the agreements do not
-live there.
+- Flags exist only on documents. The flag control is absent from flexible
+  asset records and the API has no flags resource.
+- Workflows with an *instant* trigger exist for Document (published or
+  updated), Flag (added, updated, removed), Password and Password Access.
+  Flexible assets get only the scheduled Expiration trigger, which runs once
+  every 24 hours.
+- A flag type can be marked *default*, and IT Glue then applies it to every new
+  document, including ones created through the API. That gives a
+  "Pending IT approval" flag on each upload with no extra code.
 
-## The Service Agreements flexible asset type
+The flexible asset type `436103` is kept for now but unused; delete it once the
+document flow has run for a while.
 
-The API cannot create flexible asset *types*, so this was created once in the
-UI (Admin > Flexible Asset Types > New) on 2026-12-22. Its id is `436103`. The
-app reads the type's fields at runtime and renders the form from them, so
-field names can be adjusted later without a code change. Only the field kinds
-and the keys `department`, `uploaded-by` and `uploaded-on` matter to the code.
+## Where agreements live
 
-| Field | Kind | Settings |
+```
+Departments  (folder 7152007)
+└── <Department>                 one of the 31 Org Level 2 departments
+    └── Service Agreements
+        └── <agreement name>     a Document with the signed file attached
+```
+
+The Worker creates the department and "Service Agreements" folders on first
+use (`POST /organizations/:id/relationships/document_folders`). The department
+list is the `DEPARTMENTS` variable in `worker/wrangler.toml`.
+
+Each document's body is a text section with the form values (vendor,
+agreement type, start and end dates, annual cost, renewal terms, notes),
+the uploader's name and account, the upload date and the file name. The
+document is published straight away so the attachment is visible to readers.
+
+## Approval flow
+
+| Step | Who | Where |
 |---|---|---|
-| Name | Text | Required, Use for title, Show in list |
-| Department | Select | Required, Show in list, Sort and filter. Options: the Org Level 2 department list below, one per line |
-| Vendor | Text | Show in list |
-| Agreement Type | Select | Options: Service Agreement, Maintenance Contract, Subscription, Lease, Other |
-| Start Date | Date | Show in list |
-| End Date | Date | Show in list, **Expiration** on (IT Glue then warns before it lapses) |
-| Annual Cost | Number | 2 decimals |
-| Renewal Terms | Textbox | |
-| Notes | Textbox | |
-| Uploaded By | Text | Filled automatically by the app with the signed-in user |
-| Uploaded On | Date | Filled automatically by the app |
+| Upload | Staff member | The web app; the Worker creates and publishes the document. |
+| Flagged *Pending IT approval* | IT Glue, automatically | Default flag type. |
+| IT emailed | Workflow "Service agreement – needs IT approval" | Trigger Flag added, filter flag type = Pending IT approval. |
+| Review | IT | Open the document, read the attachment, change the flag to *IT approved* or *Rejected*. |
+| Owner emailed | Workflow "Service agreement – approved" | Trigger Flag added, filter flag type = IT approved. Recipient: Ashley Lunt. |
+| Rejection emailed | Workflow "Service agreement – rejected" | Trigger Flag added, filter flag type = Rejected. |
 
-The id is set as `ITGLUE_FLEX_TYPE_ID` in `worker/wrangler.toml`. Field keys
-as IT Glue generated them: `name`, `department`, `vendor`, `agreement-type`,
-`start-date`, `end-date`, `annual-cost`, `renewal-terms`, `notes`,
-`uploaded-by`, `uploaded-on`.
+## Department list (Org Level 2, set 2026-12-22)
 
-Field kinds the form renders: Text, Textbox, Select, Date, Number, Checkbox,
-Percent. Tag, Upload, Password and Header fields are ignored by the form.
-
-### Department options (Org Level 2 list, set 2026-12-22)
-
-The Department field's options are the county's Org Level 2 units, supplied by
-IT on 2026-12-22. The eight document folders above predate this list and are
-unrelated to the dropdown.
+The Department dropdown lists the county's Org Level 2 units, supplied by IT
+on 2026-12-22. Each becomes a folder under Departments the first time an
+agreement is filed for it. The eight folders that already existed predate this
+list; the ones with matching names (Finance, for example) are reused.
 
 - 005-Board of Commissioner
 - Assessor
@@ -106,43 +113,7 @@ unrelated to the dropdown.
 - Tax Payer Services
 - Veterans Services
 
-To add or rename a department, edit the field's options in IT Glue (Admin >
-Flexible Asset Types > Service Agreements). The app picks the change up within
-five minutes; no deploy needed.
+To add a department, add it to `DEPARTMENTS` in `worker/wrangler.toml` and
+push; the deploy takes about a minute. Renaming one should go with renaming
+its folder in IT Glue, or the old and new names will both have folders.
 
-## Linking departments to service agreements
-
-### Phase 1 (built): Department as a Select field
-
-The Department Select field is the link. It is simple, controlled, and
-gives IT Glue native filtering: open the Service Agreements list in IT Glue and
-filter or sort on Department. The app:
-
-- builds its department dropdown from the field's options, so adding a
-  department is an IT Glue change only;
-- shows the signed-in user the existing agreements for the department they pick;
-- stamps Uploaded By / Uploaded On so there is an audit trail per record.
-
-Optional access control is available with no code change: set
-`DEPARTMENT_GROUP_MAP` in `worker/wrangler.toml` to a JSON map of Entra group
-object id to department name(s). A user may then only upload to departments
-their groups map to. This needs the `groups` claim on the token (Entra app >
-Token configuration > Add groups claim > Security groups). Without the map,
-any signed-in user of the tenant may upload to any department.
-
-### Phase 2 (optional later): Departments as their own asset type
-
-If departments need their own data (head, budget code, contact, Entra group id),
-create a **Departments** flexible asset type with one record per department and
-change the Department field on Service Agreements from Select to **Tag** with
-tag type Flexible Asset Type > Departments. The agreement then appears under
-the department record's Related Items in IT Glue. The Worker would send the
-department asset id instead of a name in that trait. That is a small change in
-`worker/src/index.js` where traits are built, plus a lookup of department
-records for the dropdown.
-
-### Also worth considering: Vendor as a Tag
-
-The account already has a Vendors flexible asset type. Changing Vendor from
-Text to a Tag of that type would link each agreement to its vendor record.
-Same mechanism as Phase 2.

@@ -1,6 +1,6 @@
 import { HttpError } from "./auth.js";
 
-/** Minimal IT Glue JSON:API client used by the Worker. */
+/** Minimal IT Glue JSON:API client used by the Worker (documents, folders, attachments). */
 export class ItGlue {
   constructor(env) {
     if (!env.ITGLUE_API_KEY) throw new HttpError(500, "Server misconfigured", "ITGLUE_API_KEY secret not set");
@@ -30,31 +30,17 @@ export class ItGlue {
     return json;
   }
 
-  async getFlexibleAssetType(typeId) {
-    const json = await this.request("GET", `/flexible_asset_types/${typeId}`);
-    return json.data;
-  }
+  // ---- folders ----
 
-  async listFields(typeId) {
-    const json = await this.request(
-      "GET",
-      `/flexible_asset_types/${typeId}/relationships/flexible_asset_fields?page[size]=250`
-    );
-    return (json.data || [])
-      .map((f) => f.attributes)
-      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  }
-
-  async listAssets(typeId, orgId, maxPages = 10) {
+  async listFolders(orgId) {
     const out = [];
     let page = 1;
-    while (page <= maxPages) {
+    while (page <= 10) {
       const json = await this.request(
         "GET",
-        `/flexible_assets?filter[flexible-asset-type-id]=${typeId}&filter[organization-id]=${orgId}` +
-          `&sort=-updated_at&page[size]=250&page[number]=${page}`
+        `/organizations/${orgId}/relationships/document_folders?page[size]=250&page[number]=${page}`
       );
-      for (const a of json.data || []) out.push(a);
+      for (const f of json.data || []) out.push({ id: Number(f.id), name: f.attributes?.name || "", parentId: f.attributes?.["parent-id"] ?? null });
       const next = json.meta?.["next-page"] ?? json.meta?.next_page;
       if (!next) break;
       page = next;
@@ -62,33 +48,57 @@ export class ItGlue {
     return out;
   }
 
-  async createAsset(typeId, orgId, traits) {
-    const json = await this.request("POST", `/flexible_assets`, {
+  async createFolder(orgId, name, parentId) {
+    const json = await this.request("POST", `/organizations/${orgId}/relationships/document_folders`, {
+      data: { type: "document-folders", attributes: { name, "parent-id": parentId ?? null } },
+    });
+    return { id: Number(json.data.id), name, parentId: parentId ?? null };
+  }
+
+  // ---- documents ----
+
+  async createDocument(orgId, folderId, name) {
+    const json = await this.request("POST", `/organizations/${orgId}/relationships/documents`, {
       data: {
-        type: "flexible-assets",
-        attributes: {
-          "organization-id": Number(orgId),
-          "flexible-asset-type-id": Number(typeId),
-          traits,
-        },
+        type: "documents",
+        attributes: { name, "document-folder-id": Number(folderId), "is-uploaded": false },
       },
     });
     return json.data;
   }
 
-  async deleteAsset(assetId) {
-    await this.request("DELETE", `/flexible_assets/${assetId}`);
+  async addTextSection(docId, html, sort = 1) {
+    const json = await this.request("POST", `/documents/${docId}/relationships/sections`, {
+      data: { type: "document-sections", attributes: { "resource-type": "Document::Text", content: html, sort } },
+    });
+    return json.data;
   }
 
-  async attachFile(assetId, fileName, base64Content) {
-    const json = await this.request("POST", `/flexible_assets/${assetId}/relationships/attachments`, {
+  async publishDocument(docId) {
+    const json = await this.request("PATCH", `/documents/${docId}/publish`);
+    return json?.data;
+  }
+
+  async deleteDocument(orgId, docId) {
+    await this.request("DELETE", `/organizations/${orgId}/relationships/documents`, {
+      data: [{ type: "documents", attributes: { id: Number(docId) } }],
+    });
+  }
+
+  async listDocuments(orgId, folderId) {
+    const json = await this.request(
+      "GET",
+      `/organizations/${orgId}/relationships/documents?filter[document_folder_id]=${folderId}&page[size]=250&sort=-updated_at`
+    );
+    return json.data || [];
+  }
+
+  // ---- attachments (any resource) ----
+
+  async attachFile(resourceType, resourceId, fileName, base64Content) {
+    const json = await this.request("POST", `/${resourceType}/${resourceId}/relationships/attachments`, {
       data: [
-        {
-          type: "attachments",
-          attributes: {
-            attachment: { content: base64Content, file_name: fileName },
-          },
-        },
+        { type: "attachments", attributes: { attachment: { content: base64Content, file_name: fileName } } },
       ],
     });
     return json.data;
@@ -98,8 +108,8 @@ export class ItGlue {
 /** Base64-encodes an ArrayBuffer without blowing the call stack on large files. */
 export function toBase64(buffer) {
   const bytes = new Uint8Array(buffer);
-  const chunk = 0x8000;
   let binary = "";
+  const chunk = 0x8000;
   for (let i = 0; i < bytes.length; i += chunk) {
     binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
   }

@@ -2,20 +2,23 @@
 
 A small web app that lets county staff upload signed service agreements into
 IT Glue without having IT Glue accounts. Staff sign in with their Microsoft
-Entra ID (county) account; the app files the agreement as a **Service
-Agreements** flexible asset tagged with their department, with the signed
-file attached.
+Entra ID (county) account; the app files the agreement as an IT Glue
+**Document** in the department's folder, with the signed file attached. IT
+Glue's own flags and workflows then run the approval: the new document is
+flagged *Pending IT approval*, IT is emailed, and when IT changes the flag to
+*IT approved* the agreement's owner is emailed.
 
 Live address: **https://cs.mowercountymn.gov/service-agreement/**
 
 ```
 Browser                              Cloudflare Worker (one deployment)                IT Glue
 ┌───────────────────────────┐        ┌──────────────────────────────────────┐          ┌────────────┐
-│ cs.mowercountymn.gov/     │  GET   │ /service-agreement/*  → static web/  │          │            │
-│   service-agreement/      │ ─────▶ │ /service-agreement/api/* → API:      │ API key  │ Flexible   │
-│ MSAL.js Entra sign-in,    │  JWT + │   validates the Entra token, applies │ ───────▶ │ asset +    │
-│ form built from the       │  file  │   department rules, calls IT Glue    │          │ attachment │
-│ IT Glue field schema      │ ◀───── │                                      │ ◀─────── │            │
+│ cs.mowercountymn.gov/     │  GET   │ /service-agreement/*  → static web/  │          │ Document   │
+│   service-agreement/      │ ─────▶ │ /service-agreement/api/* → API:      │ API key  │ in dept    │
+│ MSAL.js Entra sign-in,    │  JWT + │   validates the Entra token, applies │ ───────▶ │ folder +   │
+│ upload form               │  file  │   department rules, calls IT Glue    │          │ attachment │
+│                           │ ◀───── │                                      │ ◀─────── │ flags →    │
+│                           │        │                                      │          │ workflows  │
 └───────────────────────────┘        └──────────────────────────────────────┘          └────────────┘
 ```
 
@@ -41,15 +44,33 @@ Background on the IT Glue data model and the department link is in
 
 ## One-time setup
 
-### 1. IT Glue (type already created)
+### 1. IT Glue
 
-1. The **Service Agreements** flexible asset type exists (id `436103`) with the
-   fields in [docs/itglue-layout.md](docs/itglue-layout.md). To add a
-   department, edit the Department field's options in IT Glue; the app picks it
-   up within five minutes.
-2. Create an API key: Admin > Settings > API Keys. Keep it for step 3. The key
-   inherits the creating user's access, so create it from an account that can
-   create flexible assets in the Mower County organization.
+Agreements are stored as Documents at
+**Departments / \<Department\> / Service Agreements / \<agreement name\>** in
+the Mower County organization. The Worker creates the department and
+"Service Agreements" folders the first time they are needed, so only the
+**Departments** folder (id `7152007`) has to exist. The department list is
+`DEPARTMENTS` in `worker/wrangler.toml`; edit it there to add one.
+
+Approval runs on IT Glue's flags and workflows (Admin > Flag Types, Admin >
+Workflows):
+
+| Flag type | Colour | Role |
+|---|---|---|
+| **Pending IT approval** | orange | Marked *default*, so IT Glue puts it on every new document, including ones the Worker creates. |
+| **IT approved** | green | IT swaps the pending flag for this one after reviewing the document. |
+| **Rejected** | red | IT uses this instead when the agreement is not accepted. |
+
+| Workflow | Trigger | Filter | Action |
+|---|---|---|---|
+| Service agreement – needs IT approval | Flag added | flag type is *Pending IT approval* | Email IT with the document link |
+| Service agreement – approved | Flag added | flag type is *IT approved* | Email the agreements owner (Ashley Lunt) with the document link |
+| Service agreement – rejected | Flag added | flag type is *Rejected* | Email IT and the agreements owner |
+
+An API key is needed too: Admin > Settings > API Keys. The key inherits the
+creating user's access, so create it from an account that can create
+documents and folders in the Mower County organization.
 
 ### 2. Microsoft Entra ID (already done)
 
@@ -111,38 +132,7 @@ the record is needed in two places:
 Other paths on `cs.mowercountymn.gov` stay free for other apps; this Worker
 only answers under `/service-agreement`.
 
-### 5. Notifications (optional)
-
-When an agreement is uploaded, the Worker can email a notice through
-Microsoft Graph using the app's own identity. Three things make it work:
-
-1. **Permission.** Entra admin center > App registrations > ITGlue Service
-   Agreements Uploader > API permissions > Add a permission > Microsoft Graph >
-   **Application permissions** > `Mail.Send` > Add permissions, then **Grant
-   admin consent for Mower County**.
-2. **Client secret.** Same app > Certificates & secrets > New client secret
-   (name it, pick an expiry, note the date). Copy the *Value* once, into the
-   GitHub repository secret `ENTRA_CLIENT_SECRET`. The deploy workflow syncs it
-   to the Worker only when it exists, so deploys keep working without it.
-3. **Recipients.** Set `NOTIFY_TO` in `worker/wrangler.toml` (comma separated).
-   `NOTIFY_FROM` picks the mailbox the notice is sent as; leave it empty to
-   send as the person who uploaded.
-
-`Mail.Send` as an application permission can send as any mailbox in the
-tenant. To limit it to one sender, create an Exchange Online application
-access policy (run in Exchange Online PowerShell as an Exchange admin):
-
-```powershell
-New-ApplicationAccessPolicy -AppId 876edddf-cded-47d7-b4bb-c250c34db3da -PolicyScopeGroupId <mail-enabled security group> -AccessRight RestrictAccess -Description "Service Agreements uploader may only send as members of this group"
-```
-
-With that policy in place, set `NOTIFY_FROM` to a mailbox in the group.
-
-`GET /api/health` reports `notifications: true` once the secret and
-recipients are both configured. A mail failure is logged but never fails the
-upload; the upload response carries `notified: true|false`.
-
-### 6. Deploy
+### 5. Deploy
 
 Push to `main` (or run the **Deploy to Cloudflare** workflow by hand). It
 installs Wrangler, uploads the Worker with the `web/` folder as static assets,
@@ -168,16 +158,18 @@ key (the file is git-ignored). Wrangler serves both the web app and the API on
 3. If `ALLOWED_GROUP_ID` is set, the user must be in that group.
 4. If `DEPARTMENT_GROUP_MAP` is set, the chosen department must be one the
    user's groups map to.
-5. The Worker validates the fields against the live IT Glue schema, creates
-   the flexible asset, attaches the file, and deletes the asset again if the
-   attachment fails. Uploaded By / Uploaded On are stamped from the token.
+5. The Worker validates the fields, finds or creates the department's
+   *Service Agreements* folder, creates the document, attaches the file,
+   writes the form values and uploader into the document body, publishes it,
+   and deletes the document again if any later step fails. IT Glue then
+   applies the default flag and its workflows take over.
 
 ## API (served under `/service-agreement`)
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/health` | Liveness and whether `ITGLUE_FLEX_TYPE_ID` is set. No auth. |
+| GET | `/api/health` | Liveness and whether the Departments folder and department list are set. No auth. |
 | GET | `/api/me` | Signed-in user and allowed departments. |
-| GET | `/api/schema` | Flexible asset fields, department list, limits. |
+| GET | `/api/schema` | Form fields, department list, limits. |
 | GET | `/api/agreements?department=` | Existing agreements for a department. |
-| POST | `/api/agreements` | Multipart `file` + `traits` JSON. Creates the record and attaches the file. |
+| POST | `/api/agreements` | Multipart `file` + `traits` JSON. Creates the document, attaches the file, publishes. |

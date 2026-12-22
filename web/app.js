@@ -203,9 +203,9 @@
     setStatus("Uploading to IT Glue…");
     try {
       const created = await api("/api/agreements", { method: "POST", body });
-      setStatus("Uploaded.", "ok");
+      setStatus("Uploaded. IT has been notified for approval.", "ok");
       toast(
-        `Saved <strong>${escapeHtml(created.name || "agreement")}</strong> under ${escapeHtml(created.department)}.` +
+        `Filed <strong>${escapeHtml(created.name || "agreement")}</strong> under ${escapeHtml(created.department)} and sent to IT for approval.` +
           (created.url ? ` <a href="${escapeAttr(created.url)}" target="_blank" rel="noopener">Open in IT Glue</a>` : "")
       );
       form.reset();
