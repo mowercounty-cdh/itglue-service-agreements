@@ -38,9 +38,10 @@ IT Glue's approval tooling only works on documents:
   updated), Flag (added, updated, removed), Password and Password Access.
   Flexible assets get only the scheduled Expiration trigger, which runs once
   every 24 hours.
-- A flag type can be marked *default*, and IT Glue then applies it to every new
-  document, including ones created through the API. That gives a
-  "Pending IT approval" flag on each upload with no extra code.
+- A flag type can be marked *default*. Tested 2026-12-22: the default is only
+  preselected in the web UI's new-document form; a document created through the
+  API arrives with no flag. The "needs approval" workflow therefore keys on
+  the document name prefix instead of a flag.
 
 The flexible asset type `436103` is kept for now but unused; delete it once the
 document flow has run for a while.
@@ -68,11 +69,10 @@ document is published straight away so the attachment is visible to readers.
 | Step | Who | Where |
 |---|---|---|
 | Upload | Staff member | The web app; the Worker creates and publishes the document. |
-| Flagged *Pending IT approval* | IT Glue, automatically | Default flag type. |
-| IT emailed | Workflow "Service agreement – needs IT approval" | Trigger Flag added, filter flag type = Pending IT approval. |
+| IT emailed | Workflow "Service agreement filed - needs IT approval" | Trigger Document published, filter Name starts with `Service Agreement -`. The default flag type is not applied to API-created documents, so the name prefix stands in for it. |
 | Review | IT | Open the document, read the attachment, change the flag to *IT approved* or *Rejected*. |
-| Owner emailed | Workflow "Service agreement – approved" | Trigger Flag added, filter flag type = IT approved. Recipient: Ashley Lunt. |
-| Rejection emailed | Workflow "Service agreement – rejected" | Trigger Flag added, filter flag type = Rejected. |
+| Owner emailed | Workflow "Service agreement approved" | Trigger Flag added, filter flag type = IT approved. Recipient: Ashley Lunt. |
+| Rejection emailed | Workflow "Service agreement rejected" | Trigger Flag added, filter flag type = Rejected. |
 
 ## Department list (Org Level 2, set 2026-12-22)
 

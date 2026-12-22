@@ -58,15 +58,18 @@ Workflows):
 
 | Flag type | Colour | Role |
 |---|---|---|
-| **Pending IT approval** | orange | Marked *default*, so IT Glue puts it on every new document, including ones the Worker creates. |
+| **Pending IT approval** | orange | Marked *default*. IT Glue preselects it for documents people create in the web UI, but does **not** apply it to documents created through the API, so the Worker's documents start with no flag. |
 | **IT approved** | green | IT swaps the pending flag for this one after reviewing the document. |
 | **Rejected** | red | IT uses this instead when the agreement is not accepted. |
 
 | Workflow | Trigger | Filter | Action |
 |---|---|---|---|
-| Service agreement – needs IT approval | Flag added | flag type is *Pending IT approval* | Email IT with the document link |
-| Service agreement – approved | Flag added | flag type is *IT approved* | Email the agreements owner (Ashley Lunt) with the document link |
-| Service agreement – rejected | Flag added | flag type is *Rejected* | Email IT and the agreements owner |
+| Service agreement filed - needs IT approval | Document published or updated | Name starts with `Service Agreement -` | Email IT with the document link |
+| Service agreement approved | Flag added | flag type is *IT approved* | Email the agreements owner (Ashley Lunt) with the document link |
+| Service agreement rejected | Flag added | flag type is *Rejected* | Email IT and the agreements owner |
+
+Every document the Worker creates is named `Service Agreement - <name>`; that
+prefix is what the first workflow filters on, so keep the two in step.
 
 An API key is needed too: Admin > Settings > API Keys. The key inherits the
 creating user's access, so create it from an account that can create

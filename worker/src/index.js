@@ -8,6 +8,7 @@ import { buildSchema } from "./schema.js";
 // Approval and notifications happen inside IT Glue (flag types + workflows),
 // so this Worker only authenticates the user and makes the API calls.
 
+const DOC_PREFIX = "Service Agreement - ";
 const FOLDER_TTL_MS = 5 * 60 * 1000;
 let folderCache = { at: 0, byParent: null };
 
@@ -209,7 +210,9 @@ async function createAgreement(request, env, user) {
 
   const uploader = user.name ? `${user.name} (${user.upn})` : user.upn;
   const today = new Date().toISOString().slice(0, 10);
-  const docName = String(values.name).trim().slice(0, 100);
+  // The name prefix is what the IT Glue workflow filters on ("Name starts
+  // with Service Agreement -"); keep it in step with the workflow.
+  const docName = `${DOC_PREFIX}${String(values.name).trim()}`.slice(0, 100);
 
   const glue = new ItGlue(env);
   const folderId = await ensureFolder(glue, env, department);
