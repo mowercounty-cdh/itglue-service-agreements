@@ -46,9 +46,8 @@ body {
   gap: 16px; padding: 20px 32px;
 }
 .brand { display: flex; align-items: center; gap: 14px; text-decoration: none; color: var(--slate); }
-.wordmark { display: flex; flex-direction: column; line-height: 1; font-family: var(--serif); text-transform: uppercase; }
-.wordmark-top { font-size: 30px; letter-spacing: 2px; }
-.wordmark-bottom { font-size: 17px; letter-spacing: 5px; color: var(--green); }
+.brand-emblem { width: 56px; height: 56px; }
+.brand-wordmark { height: 44px; width: auto; }
 .mastnav { display: flex; flex-wrap: wrap; gap: 28px; font-size: 18px; font-weight: 400; }
 .mastnav a { color: var(--slate); text-decoration: none; padding-bottom: 4px; border-bottom: 3px solid transparent; }
 .mastnav a:hover, .mastnav a.is-active { border-bottom-color: var(--green); }
