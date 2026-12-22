@@ -41,16 +41,15 @@ Background on the IT Glue data model and the department link is in
 
 ## One-time setup
 
-### 1. IT Glue
+### 1. IT Glue (type already created)
 
-1. Create the **Service Agreements** flexible asset type with the fields in
-   [docs/itglue-layout.md](docs/itglue-layout.md). The Department field must be
-   a Select whose options are the department names.
-2. Copy the type id from its URL into `ITGLUE_FLEX_TYPE_ID` in
-   `worker/wrangler.toml`.
-3. Create an API key: Account > Settings > API Keys. Keep it for step 3. The
-   key inherits the creating user's access, so create it from an account that
-   can create flexible assets in the Mower County organization.
+1. The **Service Agreements** flexible asset type exists (id `436103`) with the
+   fields in [docs/itglue-layout.md](docs/itglue-layout.md). To add a
+   department, edit the Department field's options in IT Glue; the app picks it
+   up within five minutes.
+2. Create an API key: Admin > Settings > API Keys. Keep it for step 3. The key
+   inherits the creating user's access, so create it from an account that can
+   create flexible assets in the Mower County organization.
 
 ### 2. Microsoft Entra ID (already done)
 

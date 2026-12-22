@@ -9,7 +9,7 @@ Findings from the IT Glue account as of 2026-12-22, and the plan this app is bui
 | Organization | Mower County, id `9456533` (the only organization) |
 | Document folder template | ITGlueMSP |
 | "Departments" document folder | id `7152007`, 8 child folders, all empty |
-| Service Agreements flexible asset type | none (nothing for agreements or contracts) |
+| Service Agreements flexible asset type | **created 2026-12-22**, id `436103`, 11 fields (see below) |
 | Existing flexible asset types | AD, Backup, Vendors (id `419674`), Licensing, Grants Funding, and others |
 | Existing agreement-like files | Uploaded file documents (PDF/DOCX) at the org root, for example "Vendor Intake Form.docx" |
 
@@ -40,10 +40,11 @@ live there.
 
 ## The Service Agreements flexible asset type
 
-The API cannot create flexible asset *types*, so an IT Glue admin creates this
-once in the UI (Account > Flexible Asset Types > New). The app reads the type's
-fields at runtime and renders the form from them, so field names can be adjusted
-later without a code change. Only the field kinds matter.
+The API cannot create flexible asset *types*, so this was created once in the
+UI (Admin > Flexible Asset Types > New) on 2026-12-22. Its id is `436103`. The
+app reads the type's fields at runtime and renders the form from them, so
+field names can be adjusted later without a code change. Only the field kinds
+and the keys `department`, `uploaded-by` and `uploaded-on` matter to the code.
 
 | Field | Kind | Settings |
 |---|---|---|
@@ -59,9 +60,10 @@ later without a code change. Only the field kinds matter.
 | Uploaded By | Text | Filled automatically by the app with the signed-in user |
 | Uploaded On | Date | Filled automatically by the app |
 
-After saving the type, copy its id from the URL
-(`.../flexible_asset_types/<id>`) into `ITGLUE_FLEX_TYPE_ID` in
-`worker/wrangler.toml`.
+The id is set as `ITGLUE_FLEX_TYPE_ID` in `worker/wrangler.toml`. Field keys
+as IT Glue generated them: `name`, `department`, `vendor`, `agreement-type`,
+`start-date`, `end-date`, `annual-cost`, `renewal-terms`, `notes`,
+`uploaded-by`, `uploaded-on`.
 
 Field kinds the form renders: Text, Textbox, Select, Date, Number, Checkbox,
 Percent. Tag, Upload, Password and Header fields are ignored by the form.

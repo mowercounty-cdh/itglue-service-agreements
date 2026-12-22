@@ -30,7 +30,7 @@ ITGLUE_API_URL = "https://api.itglue.com"
 ITGLUE_ORG_ID = "9456533"
 # Set after creating the Service Agreements flexible asset type in IT Glue
 # (see docs/itglue-layout.md). The id is in the type's URL.
-ITGLUE_FLEX_TYPE_ID = ""
+ITGLUE_FLEX_TYPE_ID = "436103"
 
 # Extra browser origins allowed to call the API (the app itself is same-origin
 # and needs none). Comma separated. Used for local development.
