@@ -9,32 +9,58 @@ let schemaCache = { at: 0, value: null };
 
 export default {
   async fetch(request, env) {
-    const cors = corsHeaders(request, env);
-    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    const url = new URL(request.url);
+    const base = basePath(env);
 
-    try {
-      const res = await route(request, env);
-      for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
-      return res;
-    } catch (err) {
-      const status = err instanceof HttpError ? err.status : 500;
-      if (status >= 500) console.error("Unhandled error", err);
-      return json(
-        {
-          error: err instanceof HttpError ? err.message : "Internal error",
-          detail: err instanceof HttpError ? err.detail : undefined,
-        },
-        status,
-        cors
-      );
+    // Everything outside BASE_PATH is not ours (route patterns should already
+    // prevent this, but be explicit).
+    if (base && url.pathname !== base && !url.pathname.startsWith(base + "/")) {
+      return new Response("Not found", { status: 404 });
     }
+    // /service-agreement -> /service-agreement/ so relative asset URLs resolve.
+    if (base && url.pathname === base) {
+      return Response.redirect(url.origin + base + "/" + url.search, 301);
+    }
+
+    const path = (base ? url.pathname.slice(base.length) : url.pathname) || "/";
+
+    if (path === "/api" || path.startsWith("/api/")) {
+      const cors = corsHeaders(request, env);
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+      try {
+        const res = await route(request, env, path.replace(/\/+$/, ""), url);
+        for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
+        return res;
+      } catch (err) {
+        const status = err instanceof HttpError ? err.status : 500;
+        if (status >= 500) console.error("Unhandled error", err);
+        return json(
+          {
+            error: err instanceof HttpError ? err.message : "Internal error",
+            detail: err instanceof HttpError ? err.detail : undefined,
+          },
+          status,
+          cors
+        );
+      }
+    }
+
+    // Static web app. Rewrite the URL so the assets binding sees paths
+    // relative to the web/ folder.
+    if (!env.ASSETS) return new Response("Assets binding not configured", { status: 500 });
+    const assetUrl = new URL(url);
+    assetUrl.pathname = path;
+    const res = await env.ASSETS.fetch(new Request(assetUrl, request));
+    if (path === "/" || path === "/index.html") {
+      const h = new Headers(res.headers);
+      h.set("Cache-Control", "no-cache");
+      return new Response(res.body, { status: res.status, headers: h });
+    }
+    return res;
   },
 };
 
-async function route(request, env) {
-  const url = new URL(request.url);
-  const path = url.pathname.replace(/\/+$/, "");
-
+async function route(request, env, path, url) {
   if (request.method === "GET" && path === "/api/health") {
     return json({ ok: true, configured: Boolean(env.ITGLUE_FLEX_TYPE_ID) });
   }
@@ -223,6 +249,11 @@ async function createAgreement(request, env, user) {
 }
 
 // ---------- helpers ----------
+
+function basePath(env) {
+  const b = String(env.BASE_PATH || "").trim().replace(/\/+$/, "");
+  return b && !b.startsWith("/") ? "/" + b : b;
+}
 
 function maxFileMb(env) {
   const n = Number(env.MAX_FILE_MB);

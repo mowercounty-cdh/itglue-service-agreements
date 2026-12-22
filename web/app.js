@@ -1,6 +1,9 @@
 /* global msal */
 (function () {
   const cfg = window.APP_CONFIG || {};
+  // Default API base: the folder this page is served from, same origin.
+  if (!cfg.apiBase) cfg.apiBase = window.location.pathname.replace(/\/[^/]*$/, "");
+  cfg.apiBase = cfg.apiBase.replace(/\/+$/, "");
   const SCOPES = [`api://${cfg.clientId}/access_as_user`];
 
   const $ = (id) => document.getElementById(id);

@@ -6,20 +6,24 @@ Entra ID (county) account; the app files the agreement as a **Service
 Agreements** flexible asset tagged with their department, with the signed
 file attached.
 
+Live address: **https://cs.mowercountymn.gov/service-agreement/**
+
 ```
-Browser (GitHub Pages)            Cloudflare Worker                 IT Glue
-┌───────────────────────┐   JWT   ┌───────────────────────┐  API key ┌────────────┐
-│ web/  static SPA      │ ──────▶ │ worker/  validates    │ ───────▶ │ Flexible   │
-│ MSAL.js Entra sign-in │  file + │ Entra token, enforces │  create  │ asset +    │
-│ form built from the   │  fields │ department rules,     │  attach  │ attachment │
-│ IT Glue field schema  │ ◀────── │ calls IT Glue         │ ◀─────── │            │
-└───────────────────────┘         └───────────────────────┘          └────────────┘
+Browser                              Cloudflare Worker (one deployment)                IT Glue
+┌───────────────────────────┐        ┌──────────────────────────────────────┐          ┌────────────┐
+│ cs.mowercountymn.gov/     │  GET   │ /service-agreement/*  → static web/  │          │            │
+│   service-agreement/      │ ─────▶ │ /service-agreement/api/* → API:      │ API key  │ Flexible   │
+│ MSAL.js Entra sign-in,    │  JWT + │   validates the Entra token, applies │ ───────▶ │ asset +    │
+│ form built from the       │  file  │   department rules, calls IT Glue    │          │ attachment │
+│ IT Glue field schema      │ ◀───── │                                      │ ◀─────── │            │
+└───────────────────────────┘        └──────────────────────────────────────┘          └────────────┘
 ```
 
 Why this shape: the IT Glue API uses a static account-wide key and sends no
 CORS headers, so a browser can never call it directly without handing every
-user the key. The Worker is the only place the key exists. Everything a user
-touches runs in the browser.
+user the key. The Worker is the only place the key exists. The same Worker
+also serves the static web app, so page and API share one origin and one
+deployment.
 
 Background on the IT Glue data model and the department link is in
 [docs/itglue-layout.md](docs/itglue-layout.md).
@@ -28,11 +32,11 @@ Background on the IT Glue data model and the department link is in
 
 | Path | What |
 |---|---|
-| `web/` | Static single-page app. No build step. Deployed to GitHub Pages. |
-| `web/config.js` | Public config: Entra tenant/client id, Worker URL. |
-| `worker/` | Cloudflare Worker (Node-free, bundled by Wrangler). |
-| `worker/wrangler.toml` | Worker config and non-secret variables. |
-| `.github/workflows/` | Deploys `web/` to Pages and `worker/` to Cloudflare on push to `main`. |
+| `web/` | Static single-page app, no build step. Served by the Worker as static assets. |
+| `web/config.js` | Public config: Entra tenant and client id, API base path. |
+| `worker/` | Cloudflare Worker: static assets plus the `/api` routes. |
+| `worker/wrangler.toml` | Worker config: route, assets folder, non-secret variables. |
+| `.github/workflows/deploy.yml` | Deploys the Worker (and with it the web app) on push to `main`. |
 | `docs/` | IT Glue layout findings and the department-linking plan. |
 
 ## One-time setup
@@ -59,7 +63,7 @@ the Mower County tenant:
 | Directory (tenant) id | `1c31326a-04fe-4ef4-b7ce-bdb4eff0dbef` |
 | Account types | This organization only |
 | Platform | Single-page application |
-| Redirect URI | `https://mowercounty-cdh.github.io/itglue-service-agreements/` |
+| Redirect URI | `https://cs.mowercountymn.gov/service-agreement/` |
 | Exposed scope | `api://876edddf-cded-47d7-b4bb-c250c34db3da/access_as_user` (admins and users can consent) |
 
 Optional follow-ups in the Entra admin center:
@@ -71,13 +75,17 @@ Optional follow-ups in the Entra admin center:
 - To restrict departments per group (`DEPARTMENT_GROUP_MAP`), add the
   `groups` claim: Token configuration > Add groups claim > Security groups.
 
-### 3. Cloudflare
+### 3. Cloudflare account, token and GitHub secrets
 
-1. Sign in at dash.cloudflare.com and note the **Account ID** (Workers &
-   Pages overview, right-hand column).
-2. Create an API token: My Profile > API Tokens > Create Token > use the
-   **Edit Cloudflare Workers** template.
-3. In the GitHub repository, add these Actions secrets
+The `mowercountymn.gov` zone must be in the same Cloudflare account that
+runs the Worker (its public nameservers are already Cloudflare's).
+
+1. In dash.cloudflare.com note the **Account ID** (Workers & Pages overview,
+   right-hand column).
+2. Create an API token: My Profile > API Tokens > Create Token > **Edit
+   Cloudflare Workers** template. Under Zone Resources include
+   `mowercountymn.gov` so the token may create the route.
+3. In the GitHub repository add these Actions secrets
    (Settings > Secrets and variables > Actions):
 
    | Secret | Value |
@@ -90,19 +98,26 @@ Optional follow-ups in the Entra admin center:
    secret on every deploy. To set it by hand instead, run
    `npx wrangler secret put ITGLUE_API_KEY` in `worker/`.
 
-### 4. GitHub Pages
+### 4. DNS for cs.mowercountymn.gov
 
-Settings > Pages > Build and deployment > Source: **GitHub Actions**. The
-`Deploy web app to GitHub Pages` workflow publishes `web/` on each push to
-`main` that touches it.
+The Worker route `cs.mowercountymn.gov/service-agreement*` only receives
+traffic if the hostname resolves to Cloudflare. The county uses split DNS, so
+the record is needed in two places:
 
-### 5. Point the app at the Worker
+| Where | Record |
+|---|---|
+| Cloudflare DNS (public zone) | `cs` **AAAA** `100::` with the proxy (orange cloud) **on**. The address is a placeholder; Cloudflare answers with its own edge IPs because the record is proxied. |
+| Internal AD DNS (`mowercountymn.gov` zone on the domain controllers) | `cs` **CNAME** `cs.mowercountymn.gov.cdn.cloudflare.net` so inside users reach the same Cloudflare edge. |
 
-After the first Worker deploy, Wrangler prints the Worker URL
-(`https://itglue-service-agreements-api.<subdomain>.workers.dev`). Put it in
-`apiBase` in `web/config.js`, and make sure the Pages origin
-(`https://mowercounty-cdh.github.io`) is in `ALLOWED_ORIGINS` in
-`worker/wrangler.toml`. Commit and push; both workflows redeploy.
+Other paths on `cs.mowercountymn.gov` stay free for other apps; this Worker
+only answers under `/service-agreement`.
+
+### 5. Deploy
+
+Push to `main` (or run the **Deploy to Cloudflare** workflow by hand). It
+installs Wrangler, uploads the Worker with the `web/` folder as static assets,
+and attaches the route. The first deploy will fail until the three secrets
+exist.
 
 ## Local development
 
@@ -111,16 +126,9 @@ cd worker; npm install; npx wrangler dev
 ```
 
 Create `worker/.dev.vars` with `ITGLUE_API_KEY=...` so the dev Worker has the
-key (the file is git-ignored). The Worker listens on `http://localhost:8787`.
-
-Serve the SPA on port 8080 (any static server works):
-
-```powershell
-npx serve web -l 8080
-```
-
-Temporarily set `apiBase` in `web/config.js` to `http://localhost:8787`, and
-add `http://localhost:8080/` as a SPA redirect URI in Entra.
+key (the file is git-ignored). Wrangler serves both the web app and the API on
+`http://localhost:8787/service-agreement/`. For sign-in to work locally add
+`http://localhost:8787/service-agreement/` as a SPA redirect URI in Entra.
 
 ## How a request is checked
 
@@ -134,7 +142,7 @@ add `http://localhost:8080/` as a SPA redirect URI in Entra.
    the flexible asset, attaches the file, and deletes the asset again if the
    attachment fails. Uploaded By / Uploaded On are stamped from the token.
 
-## API (Worker)
+## API (served under `/service-agreement`)
 
 | Method | Path | Purpose |
 |---|---|---|
