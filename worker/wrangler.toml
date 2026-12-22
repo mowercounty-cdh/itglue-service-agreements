@@ -37,6 +37,13 @@ ITGLUE_FLEX_TYPE_ID = "436103"
 ALLOWED_ORIGINS = "http://localhost:8080"
 MAX_FILE_MB = "25"
 
+# Email sent when an agreement is uploaded (see README "Notifications").
+# Comma separated recipients. Empty = no email. Needs the Worker secret
+# ENTRA_CLIENT_SECRET and Mail.Send (application) on the Entra app.
+NOTIFY_TO = "ashleyl@co.mower.mn.us"
+# Mailbox the notice is sent as. Empty = sent as the person who uploaded.
+NOTIFY_FROM = ""
+
 # Optional: restrict who may upload, and to which departments.
 # Requires the `groups` claim on the token (Entra app > Token configuration).
 # ALLOWED_GROUP_ID = "<entra security group object id>"

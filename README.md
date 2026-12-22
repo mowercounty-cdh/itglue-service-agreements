@@ -111,11 +111,42 @@ the record is needed in two places:
 Other paths on `cs.mowercountymn.gov` stay free for other apps; this Worker
 only answers under `/service-agreement`.
 
-### 5. Deploy
+### 5. Notifications (optional)
+
+When an agreement is uploaded, the Worker can email a notice through
+Microsoft Graph using the app's own identity. Three things make it work:
+
+1. **Permission.** Entra admin center > App registrations > ITGlue Service
+   Agreements Uploader > API permissions > Add a permission > Microsoft Graph >
+   **Application permissions** > `Mail.Send` > Add permissions, then **Grant
+   admin consent for Mower County**.
+2. **Client secret.** Same app > Certificates & secrets > New client secret
+   (name it, pick an expiry, note the date). Copy the *Value* once, into the
+   GitHub repository secret `ENTRA_CLIENT_SECRET`. The deploy workflow syncs it
+   to the Worker only when it exists, so deploys keep working without it.
+3. **Recipients.** Set `NOTIFY_TO` in `worker/wrangler.toml` (comma separated).
+   `NOTIFY_FROM` picks the mailbox the notice is sent as; leave it empty to
+   send as the person who uploaded.
+
+`Mail.Send` as an application permission can send as any mailbox in the
+tenant. To limit it to one sender, create an Exchange Online application
+access policy (run in Exchange Online PowerShell as an Exchange admin):
+
+```powershell
+New-ApplicationAccessPolicy -AppId 876edddf-cded-47d7-b4bb-c250c34db3da -PolicyScopeGroupId <mail-enabled security group> -AccessRight RestrictAccess -Description "Service Agreements uploader may only send as members of this group"
+```
+
+With that policy in place, set `NOTIFY_FROM` to a mailbox in the group.
+
+`GET /api/health` reports `notifications: true` once the secret and
+recipients are both configured. A mail failure is logged but never fails the
+upload; the upload response carries `notified: true|false`.
+
+### 6. Deploy
 
 Push to `main` (or run the **Deploy to Cloudflare** workflow by hand). It
 installs Wrangler, uploads the Worker with the `web/` folder as static assets,
-and attaches the route. The first deploy will fail until the three secrets
+and attaches the route. The first deploy will fail until the three required secrets
 exist.
 
 ## Local development

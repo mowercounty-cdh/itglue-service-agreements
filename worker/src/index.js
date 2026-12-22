@@ -1,5 +1,6 @@
 import { authenticate, allowedDepartments, HttpError } from "./auth.js";
 import { ItGlue, toBase64 } from "./itglue.js";
+import { notifyConfigured, notifyAgreementUploaded } from "./notify.js";
 
 const FORM_KINDS = new Set(["Text", "Textbox", "Select", "Date", "Number", "Checkbox", "Percent"]);
 const AUTO_FIELDS = { "uploaded-by": "user", "uploaded-on": "date" };
@@ -62,7 +63,7 @@ export default {
 
 async function route(request, env, path, url) {
   if (request.method === "GET" && path === "/api/health") {
-    return json({ ok: true, configured: Boolean(env.ITGLUE_FLEX_TYPE_ID) });
+    return json({ ok: true, configured: Boolean(env.ITGLUE_FLEX_TYPE_ID), notifications: notifyConfigured(env) });
   }
   if (!path.startsWith("/api/")) throw new HttpError(404, "Not found");
 
@@ -237,12 +238,24 @@ async function createAgreement(request, env, user) {
   }
 
   console.log(JSON.stringify({ event: "agreement_uploaded", id: asset.id, department, by: user.upn, file: file.name, size: file.size }));
+
+  // Email the people in NOTIFY_TO. A mail failure never fails the upload.
+  let notified = false;
+  if (notifyConfigured(env)) {
+    try {
+      await notifyAgreementUploaded(env, { asset, traits, schema, user, file });
+      notified = true;
+    } catch (err) {
+      console.error("Notification failed", err);
+    }
+  }
   return json(
     {
       id: Number(asset.id),
       name: asset.attributes?.name || traits[schema.titleKey],
       url: asset.attributes?.["resource-url"] || null,
       department,
+      notified,
     },
     201
   );
