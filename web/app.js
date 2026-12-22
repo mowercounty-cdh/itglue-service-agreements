@@ -109,12 +109,12 @@
     if (!departments.length) setStatus("Your account is not mapped to any department. Contact IT.", "error");
 
     renderFields();
-    deptSelect.addEventListener("change", () => {
-      safeSet("sa.department", deptSelect.value);
-      loadList();
+    deptSelect.addEventListener("change", () => safeSet("sa.department", deptSelect.value));
+    $("file").addEventListener("change", () => {
+      const f = $("file").files[0];
+      $("file-name").textContent = f ? `Selected: ${f.name}` : "";
+      $("file-name").hidden = !f;
     });
-    $("refresh").addEventListener("click", loadList);
-    loadList();
   }
 
   function renderFields() {
@@ -124,6 +124,7 @@
       if (f.auto || f.key === schema.departmentKey) continue;
       const wrap = document.createElement(f.kind === "Checkbox" ? "label" : "label");
       wrap.className = f.kind === "Checkbox" ? "checkbox" : "field";
+      if (f.kind === "Textbox" || f.key === schema.titleKey) wrap.classList.add("wide");
 
       let input;
       switch (f.kind) {
@@ -208,67 +209,13 @@
           (created.url ? ` <a href="${escapeAttr(created.url)}" target="_blank" rel="noopener">Open in IT Glue</a>` : "")
       );
       form.reset();
-      loadList();
+      $("file-name").hidden = true;
     } catch (err) {
       setStatus(describe(err), "error");
     } finally {
       btn.disabled = false;
     }
   });
-
-  // ---------- list ----------
-
-  async function loadList() {
-    const dept = $("department").value;
-    const list = $("list");
-    const empty = $("list-empty");
-    list.innerHTML = "";
-    empty.hidden = true;
-    if (!dept) return;
-    const loading = document.createElement("li");
-    loading.className = "muted";
-    loading.textContent = "Loading…";
-    list.append(loading);
-    try {
-      const data = await api(`/api/agreements?department=${encodeURIComponent(dept)}`);
-      list.innerHTML = "";
-      if (!data.items.length) { empty.hidden = false; return; }
-      for (const item of data.items) {
-        const li = document.createElement("li");
-        const title = document.createElement("div");
-        title.className = "title";
-        if (item.url) {
-          const a = document.createElement("a");
-          a.href = item.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = item.name;
-          title.append(a);
-        } else {
-          title.textContent = item.name;
-        }
-        const meta = document.createElement("div");
-        meta.className = "meta";
-        meta.textContent = summarize(item.traits);
-        li.append(title, meta);
-        list.append(li);
-      }
-    } catch (err) {
-      list.innerHTML = "";
-      const li = document.createElement("li");
-      li.className = "error";
-      li.textContent = describe(err);
-      list.append(li);
-    }
-  }
-
-  function summarize(traits) {
-    const parts = [];
-    for (const f of schema.fields) {
-      if (f.key === schema.departmentKey || f.key === schema.titleKey || f.kind === "Textbox") continue;
-      const v = traits[f.key];
-      if (v === undefined || v === null || v === "" || v === false) continue;
-      parts.push(`${f.name}: ${v}`);
-    }
-    return parts.join(" · ");
-  }
 
   // ---------- utilities ----------
 

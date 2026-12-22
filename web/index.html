@@ -4,66 +4,98 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Service Agreements</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baskervville&family=Figtree:wght@300;400;500;600;700&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true"></span>
-      <span id="app-name">Service Agreements</span>
-    </div>
-    <div class="user" id="user-area" hidden>
-      <span id="user-name"></span>
-      <button class="btn btn-ghost" id="sign-out">Sign out</button>
-    </div>
+  <div class="utility">
+    <span>Mower County, Minnesota &middot; Internal application</span>
+    <span class="user" id="user-area" hidden>
+      <span>Signed in as <span id="user-name"></span></span>
+      <button class="btn btn-utility" id="sign-out">Sign out</button>
+    </span>
+  </div>
+
+  <header class="masthead">
+    <a class="brand" href="https://www.mowercountymn.gov/">
+      <svg class="brand-emblem" width="52" height="52" viewBox="0 0 52 52" aria-hidden="true">
+        <circle cx="26" cy="26" r="24" fill="#ffffff" stroke="#607649" stroke-width="3"/>
+        <path d="M8 34 Q26 26 44 34" fill="none" stroke="#607649" stroke-width="3"/>
+        <path d="M8 40 Q26 32 44 40" fill="none" stroke="#607649" stroke-width="3"/>
+        <rect x="24" y="12" width="4" height="18" fill="#3f414f"/>
+        <path d="M20 15 L32 23 M32 15 L20 23" stroke="#3f414f" stroke-width="2.5" fill="none"/>
+      </svg>
+      <span class="wordmark"><span class="wordmark-top">Mower</span><span class="wordmark-bottom">County</span></span>
+    </a>
+    <nav class="mastnav" aria-label="Application">
+      <a href="#top" class="is-active" id="app-name">Service Agreements</a>
+      <a href="https://www.mowercountymn.gov/152/Departments">Departments</a>
+      <a href="https://government-of-mower-county.itglue.com/" target="_blank" rel="noopener">IT Glue</a>
+    </nav>
   </header>
 
+  <section class="hero" id="top">
+    <h1>Upload a Service Agreement</h1>
+    <p>Filed to IT Glue by department</p>
+  </section>
+
   <main class="page">
-    <section id="view-loading" class="centered">
-      <p>Loading…</p>
+    <section id="view-loading" class="card centered">
+      <p class="muted">Loading…</p>
     </section>
 
-    <section id="view-signin" class="centered" hidden>
-      <h1>Upload a service agreement</h1>
-      <p class="muted">Sign in with your county account to add a signed agreement to IT Glue.</p>
+    <section id="view-signin" class="card centered" hidden>
+      <h2>Sign in to continue</h2>
+      <div class="rule"></div>
+      <p class="muted">Use your county Microsoft account. You do not need an IT Glue login.</p>
       <button class="btn btn-primary" id="sign-in">Sign in with Microsoft</button>
       <p class="error" id="signin-error" hidden></p>
     </section>
 
     <section id="view-app" hidden>
-      <div class="dept-row">
-        <label for="department">Department</label>
-        <select id="department"></select>
-      </div>
-
-      <div class="grid">
-        <form id="upload-form" class="card" novalidate>
+      <div class="card card-main">
+        <div class="card-title">
           <h2>New agreement</h2>
+          <div class="rule"></div>
+          <p class="muted">Fields come from the Service Agreements type in IT Glue. Only Name, Department and the file are required.</p>
+        </div>
+
+        <div class="dept-row">
+          <label class="field">
+            <span class="label">Department <span class="req">*</span></span>
+            <select id="department"></select>
+          </label>
+        </div>
+
+        <form id="upload-form" novalidate>
           <div id="fields"></div>
 
           <label class="field">
-            <span class="label">Agreement file <span class="req">*</span></span>
-            <input type="file" id="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" required>
-            <span class="hint" id="file-hint">PDF or Word document, up to <span id="max-mb">25</span> MB.</span>
+            <span class="label">Signed agreement <span class="req">*</span></span>
+            <span class="dropzone">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#607649" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+              <span class="dropzone-text" id="file-hint">Drop the PDF or Word file here, or <strong>browse</strong>. Up to <span id="max-mb">25</span> MB.</span>
+              <span class="dropzone-name" id="file-name" hidden></span>
+              <input type="file" id="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" required>
+            </span>
           </label>
 
           <div class="actions">
             <button type="submit" class="btn btn-primary" id="submit">Upload to IT Glue</button>
-            <span id="submit-status" class="status" aria-live="polite"></span>
+            <span id="submit-status" class="status" aria-live="polite">Uploaded by and Uploaded on are filled in for you.</span>
           </div>
         </form>
-
-        <aside class="card">
-          <div class="card-head">
-            <h2>Existing agreements</h2>
-            <button class="btn btn-ghost" id="refresh" title="Refresh">Refresh</button>
-          </div>
-          <p class="muted" id="list-empty" hidden>No agreements on file for this department yet.</p>
-          <ul class="list" id="list"></ul>
-        </aside>
       </div>
+
     </section>
   </main>
+
+  <footer class="footer">
+    <span class="footer-mark">Mower County</span>
+    <span class="footer-note">201 1st Street NE, Austin, MN 55912 &middot; Information Technology</span>
+  </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
